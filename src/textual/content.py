@@ -54,11 +54,10 @@ TRANSPARENT_STYLE = Style()
 
 _re_whitespace = re.compile(r"\s+$")
 _STRIP_CONTROL_CODES: Final = [
-    7,  # Bell
-    8,  # Backspace
-    11,  # Vertical tab
-    12,  # Form feed
-    13,  # Carriage return
+    *range(0x00, 0x09),  # C0 controls (NUL..BS), excluding TAB (0x09) and LF (0x0A)
+    *range(0x0B, 0x20),  # C0 controls (VT..US), including CR (0x0D) and ESC (0x1B)
+    0x7F,  # DEL
+    *range(0x80, 0xA0),  # C1 controls
 ]
 _CONTROL_STRIP_TRANSLATE: Final = {
     _codepoint: None for _codepoint in _STRIP_CONTROL_CODES

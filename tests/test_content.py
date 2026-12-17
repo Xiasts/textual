@@ -261,6 +261,40 @@ def test_strip_control_codes():
     assert Content("foo\r\nbar").plain == "foo\nbar"
     assert Content.from_markup("foo\r\nbar").plain == "foo\nbar"
 
+    # Regression test for https://github.com/Textualize/textual/issues/6819
+    # C0 controls (except TAB and LF), DEL, and C1 controls are stripped
+    stripped_codes = (
+        list(range(0x00, 0x09))
+        + list(range(0x0B, 0x20))
+        + [0x7F]
+        + list(range(0x80, 0xA0))
+    )
+    payload = "".join(chr(code) for code in stripped_codes)
+    assert Content(f"a{payload}b").plain == "ab"
+    assert Content.from_markup(f"a{payload}b").plain == "ab"
+
+    # TAB, LF, printable ASCII, and non-control Unicode are preserved
+    preserved = "hello\tworld\n你好💩"
+    assert Content(preserved).plain == preserved
+    assert Content.from_markup(preserved).plain == preserved
+
+    # Escape sequences (OSC / CSI) have ESC stripped to prevent injection
+    esc_payload = (
+        "file.txt"
+        "\x1b]0;TEXTUAL ESCAPED\x1b\\"
+        "\x1b]52;c;dGV4dHVhbC1lc2NhcGVk\x1b\\"
+        " \x1b[31mred\x1b[0m"
+    )
+    stripped_plain = Content(esc_payload).plain
+    assert "\x1b" not in stripped_plain
+    assert stripped_plain == (
+        "file.txt]0;TEXTUAL ESCAPED\\]52;c;dGV4dHVhbC1lc2NhcGVk\\ [31mred[0m"
+    )
+    assert Content.from_text(esc_payload, markup=False).plain == stripped_plain
+
+    # Opting out via strip_control_codes=False preserves control characters
+    assert Content("a\x1bb", strip_control_codes=False).plain == "a\x1bb"
+
 
 def test_content_from_text():
     # Check markup
